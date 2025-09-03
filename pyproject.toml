@@ -1,9 +1,9 @@
 [project]
-name = "pdf-document-layout-analysis"
+name = "vgt-fine-tuning-pipeline"
 version = "2025.03.18.03"
-description = "VGT fine-tuning on DocLayNet"
+description = "VGT fine-tuning pipeline intended to run on Modal.com"
 license = { file = "LICENSE" }
-authors = [{ name = "HURIDOCS" }]
+authors = [{ name = "Christopher C. Smith" }, { name = "Promptly Technologies, LLC" }, { name = "HURIDOCS" }]
 requires-python = ">=3.10,<3.13"
 dependencies = [
     "requests==2.32.3",
@@ -27,10 +27,9 @@ dependencies = [
 ]
 
 [project.urls]
+Promptly = "https://promptlytechnologies.com"
 HURIDOCS = "https://huridocs.org"
-GitHub = "https://github.com/huridocs/pdf-document-layout-analysis"
-HuggingFace = "https://huggingface.co/HURIDOCS/pdf-document-layout-analysis"
-DockerHub = "https://hub.docker.com/r/huridocs/pdf-document-layout-analysis"
+GitHub = "https://github.com/Promptly-Technologies-LLC/vgt-fine-tuning-pipeline"
 
 [dependency-groups]
 dev = [

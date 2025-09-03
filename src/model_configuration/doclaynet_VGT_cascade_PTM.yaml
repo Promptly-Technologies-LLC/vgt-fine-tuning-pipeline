@@ -1,6 +1,6 @@
 DATASETS:
-  TEST: ("predict_data",)
-  TRAIN: ("train_data",)
+  TEST: ("doc_val",)
+  TRAIN: ("doc_train",)
 MODEL:
   BACKBONE:
     NAME: build_VGT_fpn_backbone
