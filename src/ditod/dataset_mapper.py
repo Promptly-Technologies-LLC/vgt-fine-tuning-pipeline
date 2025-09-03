@@ -8,6 +8,7 @@ from os import path
 
 import numpy as np
 import torch
+from typing import Any, Dict, List
 
 from detectron2.data import detection_utils as utils
 from detectron2.data import transforms as T
@@ -29,7 +30,7 @@ from detectron2.structures import (
 __all__ = ["DetrDatasetMapper"]
 
 
-def build_transform_gen(cfg, is_train):
+def build_transform_gen(cfg, is_train: bool) -> List[Any]:
     """
     Create a list of :class:`TransformGen` from config.
     Returns:
@@ -47,7 +48,7 @@ def build_transform_gen(cfg, is_train):
         assert len(min_size) == 2, "more than 2 ({}) min_size(s) are provided for ranges".format(len(min_size))
 
     logger = logging.getLogger(__name__)
-    tfm_gens = []
+    tfm_gens: List[Any] = []
     # if is_train:
     #     tfm_gens.append(T.RandomFlip())
     tfm_gens.append(T.ResizeShortestEdge(min_size, max_size, sample_style))
@@ -56,7 +57,7 @@ def build_transform_gen(cfg, is_train):
     return tfm_gens
 
 
-def build_transform_gen_w(cfg, is_train):
+def build_transform_gen_w(cfg, is_train: bool) -> List[Any]:
     """
     Create a list of :class:`TransformGen` from config.
     Returns:
@@ -74,7 +75,7 @@ def build_transform_gen_w(cfg, is_train):
         assert len(min_size) == 2, "more than 2 ({}) min_size(s) are provided for ranges".format(len(min_size))
 
     logger = logging.getLogger(__name__)
-    tfm_gens = []
+    tfm_gens: List[Any] = []
     # if is_train:
     #     tfm_gens.append(T.RandomFlip())
     tfm_gens.append(T.ResizeShortestEdge(min_size, max_size, sample_style))
@@ -96,7 +97,7 @@ class DetrDatasetMapper:
     4. Prepare image and annotation to Tensors
     """
 
-    def __init__(self, cfg, is_train=True):
+    def __init__(self, cfg, is_train: bool = True) -> None:
         if cfg.INPUT.CROP.ENABLED and is_train:
             self.crop_gen = [
                 T.ResizeShortestEdge([400, 500, 600], sample_style="choice"),
@@ -118,7 +119,7 @@ class DetrDatasetMapper:
 
         logger = logging.getLogger("detectron2")
 
-    def __call__(self, dataset_dict):
+    def __call__(self, dataset_dict: Dict[str, Any]) -> Dict[str, Any]:
         """
         Args:
             dataset_dict (dict): Metadata of one image, in Detectron2 Dataset format.

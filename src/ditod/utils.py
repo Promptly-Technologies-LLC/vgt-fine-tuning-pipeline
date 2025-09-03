@@ -1,6 +1,7 @@
 import json
 import os
 import sys
+from typing import Any, Dict, List, Sequence, Tuple
 
 import cv2
 import numpy as np
@@ -8,7 +9,7 @@ from shapely.geometry import Polygon
 from tabulate import tabulate
 
 
-def get_image_path(image_dir, file_name_wo_ext):
+def get_image_path(image_dir: str, file_name_wo_ext: str) -> str | None:
     ext_list = ["", ".jpg", ".JPG", ".png", ".PNG", ".jpeg"]
     image_path = None
     for ext in ext_list:
@@ -19,9 +20,9 @@ def get_image_path(image_dir, file_name_wo_ext):
     return image_path
 
 
-def visual_badcase(image_path, pred_list, label_list, output_dir="visual_badcase", info=None, prefix=""):
+def visual_badcase(image_path: str, pred_list: List[Dict[str, Any]], label_list: List[Dict[str, Any]], output_dir: str = "visual_badcase", info: Any | None = None, prefix: str = "") -> str | None:
     """ """
-    img = cv2.imread(image_path) if os.path.exists(image_path) is not None else None
+    img = cv2.imread(image_path) if os.path.exists(image_path) else None
     if img is None:
         print("--> Warning: skip, given iamge NOT exists: {}".format(image_path))
         return None
@@ -49,21 +50,21 @@ def visual_badcase(image_path, pred_list, label_list, output_dir="visual_badcase
     return output_path
 
 
-def pub_load_gt_from_json(json_path):
+def pub_load_gt_from_json(json_path: str) -> Dict[str, Dict[str, List[Dict[str, Any]]]]:
     """ """
     with open(json_path) as f:
         gt_info = json.load(f)
     gt_image_list = gt_info["images"]
     gt_anno_list = gt_info["annotations"]
 
-    id_to_image_info = {}
+    id_to_image_info: Dict[int, Dict[str, Any]] = {}
     for image_item in gt_image_list:
         id_to_image_info[image_item["id"]] = {
             "file_name": image_item["file_name"],
             "group_name": image_item.get("group_name", "huntie"),
         }
 
-    group_info = {}
+    group_info: Dict[str, Dict[str, List[Dict[str, Any]]]] = {}
     for annotation_item in gt_anno_list:
         image_info = id_to_image_info[annotation_item["image_id"]]
         image_name, group_name = image_info["file_name"], image_info["group_name"]
@@ -96,21 +97,21 @@ def pub_load_gt_from_json(json_path):
     return group_info
 
 
-def load_gt_from_json(json_path):
+def load_gt_from_json(json_path: str) -> Dict[str, Dict[str, List[Dict[str, Any]]]]:
     """ """
     with open(json_path) as f:
         gt_info = json.load(f)
     gt_image_list = gt_info["images"]
     gt_anno_list = gt_info["annotations"]
 
-    id_to_image_info = {}
+    id_to_image_info: Dict[int, Dict[str, Any]] = {}
     for image_item in gt_image_list:
         id_to_image_info[image_item["id"]] = {
             "file_name": image_item["file_name"],
             "group_name": image_item.get("group_name", "huntie"),
         }
 
-    group_info = {}
+    group_info: Dict[str, Dict[str, List[Dict[str, Any]]]] = {}
     for annotation_item in gt_anno_list:
         image_info = id_to_image_info[annotation_item["image_id"]]
         image_name, group_name = image_info["file_name"], image_info["group_name"]
@@ -132,11 +133,11 @@ def load_gt_from_json(json_path):
     return group_info
 
 
-def calc_iou(label, detect):
+def calc_iou(label: List[Dict[str, Any]], detect: List[Dict[str, Any]]) -> Tuple[List[float], List[float]]:
     label_box = []
     detect_box = []
 
-    d_area = []
+    d_area: List[float] = []
     for i in range(0, len(detect)):
         pred_poly = detect[i]["poly"]
         box_det = []
@@ -150,7 +151,7 @@ def calc_iou(label, detect):
             print("invalid detects", pred_poly)
             exit(-1)
 
-    l_area = []
+    l_area: List[float] = []
     for i in range(0, len(label)):
         gt_poly = label[i]["poly"]
         box_gt = []
@@ -164,7 +165,7 @@ def calc_iou(label, detect):
             print("invalid detects", gt_poly)
             exit(-1)
 
-    ol_areas = []
+    ol_areas: List[List[float]] = []
     for i in range(0, len(detect_box)):
         ol_areas.append([])
         poly1 = Polygon(detect_box[i])
@@ -178,8 +179,8 @@ def calc_iou(label, detect):
             else:
                 ol_areas[i].append(ol_area)
 
-    d_ious = [0.0] * len(detect_box)
-    l_ious = [0.0] * len(label_box)
+    d_ious: List[float] = [0.0] * len(detect_box)
+    l_ious: List[float] = [0.0] * len(label_box)
     for i in range(0, len(detect_box)):
         for j in range(0, len(label_box)):
             if int(label[j]["category_id"]) == int(detect[i]["category_id"]):
@@ -191,7 +192,7 @@ def calc_iou(label, detect):
     return l_ious, d_ious
 
 
-def eval(instance_info):
+def eval(instance_info: Sequence[Any]) -> List[Any]:
     img_name, label_info = instance_info
     label = label_info["gt"]
     detect = label_info["det"]
@@ -199,13 +200,13 @@ def eval(instance_info):
     return [img_name, d_ious, l_ious, detect, label]
 
 
-def static_with_class(rets, iou_thresh=0.7, is_verbose=True, map_info=None, src_image_dir=None, visualization_dir=None):
+def static_with_class(rets: List[List[Any]], iou_thresh: float = 0.7, is_verbose: bool = True, map_info: Dict[str, Any] | None = None, src_image_dir: str | None = None, visualization_dir: str | None = None) -> List[Any]:
     if is_verbose:
         table_head = ["Class_id", "Class_name", "Pre_hit", "Pre_num", "GT_hit", "GT_num", "Precision", "Recall", "F-score"]
     else:
         table_head = ["Class_id", "Class_name", "Precision", "Recall", "F-score"]
     table_body = []
-    class_dict = {}
+    class_dict: Dict[int, Dict[str, float]] = {}
 
     for i in range(len(rets)):
         img_name, d_ious, l_ious, detects, labels = rets[i]
@@ -243,18 +244,19 @@ def static_with_class(rets, iou_thresh=0.7, is_verbose=True, map_info=None, src_
 
         if item_f < 0.97 and src_image_dir is not None:
             image_path = get_image_path(src_image_dir, os.path.basename(img_name))
-            visualization_output = visualization_dir if visualization_dir is not None else "./visualization_badcase"
-            item_info = "IOU{}, {}, {}, {}".format(iou_thresh, item_r, item_p, item_f)
-            vis_path = visual_badcase(
-                image_path,
-                detects,
-                labels,
-                output_dir=visualization_output,
-                info=item_info,
-                prefix="{:02d}_".format(int(item_f * 100)),
-            )
-            if is_verbose:
-                print("--> info: save visualization at: {}".format(vis_path))
+            if image_path is not None:
+                visualization_output = visualization_dir if visualization_dir is not None else "./visualization_badcase"
+                item_info = "IOU{}, {}, {}, {}".format(iou_thresh, item_r, item_p, item_f)
+                vis_path = visual_badcase(
+                    image_path,
+                    detects,
+                    labels,
+                    output_dir=visualization_output,
+                    info=item_info,
+                    prefix="{:02d}_".format(int(item_f * 100)),
+                )
+                if is_verbose:
+                    print("--> info: save visualization at: {}".format(vis_path))
 
     dm, dv, lm, lv = 0, 0, 0, 0
     map_info = {} if map_info is None else map_info
@@ -296,12 +298,12 @@ def static_with_class(rets, iou_thresh=0.7, is_verbose=True, map_info=None, src_
     return [table_head] + table_body_sorted
 
 
-def multiproc(func, task_list, proc_num=30, retv=True, progress_bar=False):
+def multiproc(func, task_list: Sequence[Any], proc_num: int = 30, retv: bool = True, progress_bar: bool = False):
     from multiprocessing import Pool
 
     pool = Pool(proc_num)
 
-    rets = []
+    rets: List[Any] = []
     if progress_bar:
         import tqdm
 
@@ -321,10 +323,10 @@ def multiproc(func, task_list, proc_num=30, retv=True, progress_bar=False):
 
 
 def eval_and_show(
-    label_dict, detect_dict, output_dir, iou_thresh=0.7, map_info=None, src_image_dir=None, visualization_dir=None
-):
+    label_dict: Dict[str, Dict[str, List[Dict[str, Any]]]], detect_dict: Dict[str, List[Dict[str, Any]]], output_dir: str, iou_thresh: float = 0.7, map_info: Dict[str, Any] | None = None, src_image_dir: str | None = None, visualization_dir: str | None = None
+) -> None:
     """ """
-    evaluation_group_info = {}
+    evaluation_group_info: Dict[str, List[List[Any]]] = {}
     for group_name, gt_info in label_dict.items():
         group_pair_list = []
         for file_name, value_list in gt_info.items():
@@ -334,7 +336,7 @@ def eval_and_show(
             group_pair_list.append([file_name, {"gt": gt_info[file_name], "det": detect_dict[file_name]}])
         evaluation_group_info[group_name] = group_pair_list
 
-    res_info_all = {}
+    res_info_all: Dict[str, List[Any]] = {}
     for group_name, group_pair_list in evaluation_group_info.items():
         print(" ------- group name: {} -----------".format(group_name))
         rets = multiproc(eval, group_pair_list, proc_num=16)
@@ -361,7 +363,7 @@ if __name__ == "__main__":
         exit(-1)
     else:
         print("--> info: {}".format(sys.argv))
-        gt_json_path, pred_json_path, output_dir, iou_thresh = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
+        gt_json_path, pred_json_path, output_dir, iou_thresh = sys.argv[1], sys.argv[2], sys.argv[3], float(sys.argv[4])
 
     label_dict = load_gt_from_json(gt_json_path)
     with open(pred_json_path, "r") as f:

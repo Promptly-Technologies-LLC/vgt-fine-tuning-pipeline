@@ -1,12 +1,13 @@
 import numpy as np
 import torch
 from torch import nn
+from typing import Any, Dict, List, Sequence
 from .tokenization_bros import BrosTokenizer
 from ..configuration import MODELS_PATH
 from pathlib import Path
 
 
-def _init_weights(m):
+def _init_weights(m: nn.Module) -> None:
     if isinstance(m, nn.Linear):
         # we use xavier_uniform following official JAX ViT:
         torch.nn.init.xavier_uniform_(m.weight)
@@ -22,13 +23,13 @@ class WordnnEmbedding(nn.Module):
 
     def __init__(
         self,
-        vocab_size=30522,
-        hidden_size=768,
-        embedding_dim=64,
-        bros_embedding_path="bros-base-uncased",
-        use_pretrain_weight=True,
-        use_UNK_text=False,
-    ):
+        vocab_size: int = 30522,
+        hidden_size: int = 768,
+        embedding_dim: int = 64,
+        bros_embedding_path: str = "bros-base-uncased",
+        use_pretrain_weight: bool = True,
+        use_UNK_text: bool = False,
+    ) -> None:
         """
         Args：
             vocab_size (int): size of vocabulary.
@@ -45,7 +46,7 @@ class WordnnEmbedding(nn.Module):
         
         self.apply(_init_weights)
 
-    def _load_weights(self):
+    def _load_weights(self) -> None:
         """Lazily load weights when needed"""
         if not self.use_pretrain_weight or self.weights_loaded:
             return
@@ -93,7 +94,7 @@ class WordnnEmbedding(nn.Module):
         
         self.weights_loaded = True
 
-    def forward(self, img, batched_inputs, stride=1):
+    def forward(self, img: torch.Tensor, batched_inputs: Sequence[Dict[str, Any]], stride: int = 1) -> torch.Tensor:
         """Forward computation
         Args:
             img (Tensor): in shape of [B x 3 x H x W]

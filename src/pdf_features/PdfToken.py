@@ -1,5 +1,6 @@
 from lxml.etree import _Element
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
+from typing import List
 
 from ..pdf_features.PdfFont import PdfFont
 from ..pdf_features.PdfTokenContext import PdfTokenContext
@@ -16,10 +17,10 @@ class PdfToken(BaseModel):
     reading_order_no: int
     bounding_box: Rectangle
     token_type: TokenType
-    pdf_token_context: PdfTokenContext = PdfTokenContext()
+    pdf_token_context: PdfTokenContext = Field(default_factory=PdfTokenContext)
     prediction: int = 0
 
-    def same_line(self, token: "PdfToken"):
+    def same_line(self, token: "PdfToken") -> bool:
         if self.bounding_box.bottom < token.bounding_box.top:
             return False
 
@@ -29,7 +30,7 @@ class PdfToken(BaseModel):
         return True
 
     @staticmethod
-    def from_poppler_etree(page_number: int, xml_tag: _Element, pdf_font: PdfFont):
+    def from_poppler_etree(page_number: int, xml_tag: _Element, pdf_font: PdfFont) -> "PdfToken":
         if "id" in xml_tag.attrib:
             tag_id = xml_tag.attrib["id"]
         else:
@@ -50,14 +51,14 @@ class PdfToken(BaseModel):
             token_type=token_type,
         )
 
-    def get_label_intersection_percentage(self, label: Label):
+    def get_label_intersection_percentage(self, label: Label) -> float:
         label_bounding_box = Rectangle.from_width_height(
             left=label.left, top=label.top, width=label.width, height=label.height
         )
 
         return self.bounding_box.get_intersection_percentage(label_bounding_box)
 
-    def get_same_line_tokens(self, page_tokens: list["PdfToken"]):
+    def get_same_line_tokens(self, page_tokens: list["PdfToken"]) -> List["PdfToken"]:
         top, height = self.bounding_box.top, self.bounding_box.height
 
         same_line_tokens = [
@@ -68,7 +69,7 @@ class PdfToken(BaseModel):
 
         return same_line_tokens
 
-    def get_context(self, page_tokens: list["PdfToken"]):
+    def get_context(self, page_tokens: list["PdfToken"]) -> None:
         left, right = self.bounding_box.left, self.bounding_box.right
 
         self.pdf_token_context.left_of_token_on_the_left = left

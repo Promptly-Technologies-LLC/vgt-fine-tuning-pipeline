@@ -7,11 +7,11 @@ class TaskMistakesType(Enum):
     MISSING = "MISSING"
 
     @staticmethod
-    def contains(key: str):
+    def contains(key: str) -> bool:
         return key.upper() in [e.value for e in TaskMistakesType]
 
     @staticmethod
-    def from_text(text: str):
+    def from_text(text: str) -> "TaskMistakesType":
         try:
             return TaskMistakesType[text.upper()]
         except KeyError:

@@ -1,12 +1,13 @@
 import json
 from os import makedirs
+from typing import Dict, List, Tuple
 from ..pdf_features.PdfToken import PdfToken
 from ..data_model.PdfImages import PdfImages
 from ..configuration import DOCLAYNET_TYPE_BY_ID
 from ..configuration import JSONS_ROOT_PATH, JSON_TEST_FILE_PATH
 
 
-def save_annotations_json(annotations: list, width_height: list, images: list):
+def save_annotations_json(annotations: List[Dict[str, int | float | str]], width_height: List[Tuple[int, int]], images: List[str]) -> None:
     images_dict = [
         {
             "id": i,
@@ -24,7 +25,7 @@ def save_annotations_json(annotations: list, width_height: list, images: list):
     JSON_TEST_FILE_PATH.write_text(json.dumps(coco_dict))
 
 
-def get_annotation(index: int, image_id: str, token: PdfToken):
+def get_annotation(index: int, image_id: str, token: PdfToken) -> Dict[str, int | float | str]:
     return {
         "area": 1,
         "iscrowd": 0,
@@ -36,7 +37,7 @@ def get_annotation(index: int, image_id: str, token: PdfToken):
     }
 
 
-def get_annotations_for_document(annotations, images, index, pdf_images, width_height):
+def get_annotations_for_document(annotations: List[Dict[str, int | float | str]], images: List[str], index: int, pdf_images: PdfImages, width_height: List[Tuple[int, int]]) -> None:
     for page_index, page in enumerate(pdf_images.pdf_features.pages):
         image_id = f"{pdf_images.pdf_features.file_name}_{page.page_number - 1}"
         images.append(image_id)
@@ -47,12 +48,12 @@ def get_annotations_for_document(annotations, images, index, pdf_images, width_h
             index += 1
 
 
-def get_annotations(pdf_images_list: list[PdfImages]):
+def get_annotations(pdf_images_list: List[PdfImages]) -> None:
     makedirs(JSONS_ROOT_PATH, exist_ok=True)
 
-    annotations = list()
-    images = list()
-    width_height = list()
+    annotations: List[dict] = list()
+    images: List[str] = list()
+    width_height: List[Tuple[int, int]] = list()
     index = 0
 
     for pdf_images in pdf_images_list:

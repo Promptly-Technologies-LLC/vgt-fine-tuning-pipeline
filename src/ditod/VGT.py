@@ -2,7 +2,7 @@
 # Copyright (c) Facebook, Inc. and its affiliates. All Rights Reserved
 import logging
 import numpy as np
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, List, Optional, Tuple, Union, Any
 import torch
 from torch import nn
 
@@ -20,7 +20,7 @@ from .Wordnn_embedding import WordnnEmbedding
 __all__ = ["VGT"]
 
 
-def torch_memory(device, tag=""):
+def torch_memory(device: torch.device, tag: str = "") -> None:
     # Checks and prints GPU memory
     print(tag, f"{torch.cuda.memory_allocated(device)/1024/1024:.2f} MB USED")
     print(tag, f"{torch.cuda.memory_reserved(device)/1024/1024:.2f} MB RESERVED")
@@ -66,7 +66,7 @@ class VGT(GeneralizedRCNN):
         )
         return ret
 
-    def forward(self, batched_inputs: List[Dict[str, torch.Tensor]]):
+    def forward(self, batched_inputs: List[Dict[str, torch.Tensor]]) -> Dict[str, torch.Tensor]:
         """
         Args:
             batched_inputs: a list, batched outputs of :class:`DatasetMapper` .
@@ -126,7 +126,7 @@ class VGT(GeneralizedRCNN):
         batched_inputs: List[Dict[str, torch.Tensor]],
         detected_instances: Optional[List[Instances]] = None,
         do_postprocess: bool = True,
-    ):
+    ) -> Union[List[Dict[str, Any]], List[Instances]]:
         """
         Run inference on the given inputs.
 

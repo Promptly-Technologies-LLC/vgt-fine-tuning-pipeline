@@ -1,7 +1,7 @@
 from detectron2.config import CfgNode as CN
 
 
-def add_vit_config(cfg):
+def add_vit_config(cfg: CN) -> None:
     """
     Add config for VIT.
     """

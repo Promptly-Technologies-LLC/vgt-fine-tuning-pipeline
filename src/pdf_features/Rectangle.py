@@ -3,6 +3,7 @@ import sys
 
 from lxml.etree import _Element
 from pydantic import BaseModel
+from typing import Dict, List, Tuple, Union
 
 sys.path.append(os.path.dirname(os.path.dirname(os.path.realpath(__file__))))
 
@@ -15,7 +16,7 @@ class Rectangle(BaseModel):
     width: int
     height: int
 
-    def __hash__(self):
+    def __hash__(self) -> int:
         return hash((self.left, self.top, self.right, self.bottom))
 
     @staticmethod
@@ -50,7 +51,7 @@ class Rectangle(BaseModel):
 
         return 100 * (x2 - x1) * (y2 - y1) / self.area()
 
-    def get_vertical_intersection(self, rectangle: "Rectangle") -> float:
+    def get_vertical_intersection(self, rectangle: "Rectangle") -> int:
         top = max(self.top, rectangle.top)
         bottom = min(self.bottom, rectangle.bottom)
 
@@ -59,16 +60,16 @@ class Rectangle(BaseModel):
 
         return bottom - top
 
-    def get_horizontal_distance(self, rectangle: "Rectangle") -> float:
+    def get_horizontal_distance(self, rectangle: "Rectangle") -> int:
         left = max(self.left, rectangle.left)
         right = min(self.right, rectangle.right)
 
         return left - right
 
-    def area(self):
+    def area(self) -> int:
         return self.width * self.height
 
-    def to_dict(self):
+    def to_dict(self) -> Dict[str, int]:
         return {"top": self.top, "left": self.left, "right": self.right, "bottom": self.bottom}
 
     @staticmethod
@@ -81,18 +82,18 @@ class Rectangle(BaseModel):
         return Rectangle.from_coordinates(left, top, right, bottom)
 
     @staticmethod
-    def from_width_height(left: int, top: int, width: int, height: int):
+    def from_width_height(left: int, top: int, width: int, height: int) -> "Rectangle":
         return Rectangle.from_coordinates(left, top, left + width, top + height)
 
     @staticmethod
-    def from_coordinates(left: float, top: float, right: float, bottom: float):
+    def from_coordinates(left: Union[int, float], top: Union[int, float], right: Union[int, float], bottom: Union[int, float]) -> "Rectangle":
         left, top, right, bottom = Rectangle.fix_wrong_areas(left, top, right, bottom)
         width = right - left
         height = bottom - top
         return Rectangle(left=left, top=top, right=right, bottom=bottom, width=width, height=height)
 
     @staticmethod
-    def fix_wrong_areas(left: float, top: float, right: float, bottom: float):
+    def fix_wrong_areas(left: Union[int, float], top: Union[int, float], right: Union[int, float], bottom: Union[int, float]) -> Tuple[int, int, int, int]:
         if right == left:
             left -= 1
             right += 1

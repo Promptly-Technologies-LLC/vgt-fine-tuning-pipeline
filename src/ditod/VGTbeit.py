@@ -407,7 +407,11 @@ class Attention(nn.Module):
                 relative_position_bias = relative_position_bias.permute(2, 0, 1).contiguous()  # nH, Wh*Ww, Wh*Ww
                 attn = attn + relative_position_bias.unsqueeze(0)
             else:
-                training_window_size = tuple(training_window_size.tolist())
+                # Ensure training_window_size is a tuple[int, int]
+                if isinstance(training_window_size, torch.Tensor):
+                    training_window_size = tuple(training_window_size.tolist())
+                else:
+                    training_window_size = tuple(training_window_size)  # type: ignore[arg-type]
                 new_num_relative_distance = (2 * training_window_size[0] - 1) * (2 * training_window_size[1] - 1) + 3
                 # new_num_relative_dis 为 所有可能的相对位置选项，包含cls-cls，tok-cls，与cls-tok
                 new_relative_position_bias_table = F.interpolate(

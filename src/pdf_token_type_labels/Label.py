@@ -1,5 +1,6 @@
 from pydantic import BaseModel
 from lxml.etree import ElementBase
+from typing import List
 
 from ..pdf_features.Rectangle import Rectangle
 
@@ -12,28 +13,28 @@ class Label(BaseModel):
     label_type: int
     metadata: str = ""
 
-    def intersection_percentage(self, token_bounding_box: Rectangle):
+    def intersection_percentage(self, token_bounding_box: Rectangle) -> float:
         label_bounding_box = Rectangle.from_coordinates(
             left=self.left, top=self.top, right=self.left + self.width, bottom=self.top + self.height
         )
         return label_bounding_box.get_intersection_percentage(token_bounding_box)
 
-    def get_location_discrepancy(self, token_bounding_box: Rectangle):
+    def get_location_discrepancy(self, token_bounding_box: Rectangle) -> int:
         coordinates_discrepancy: int = abs(self.left - token_bounding_box.left) + abs(self.top - token_bounding_box.top)
         size_discrepancy: int = abs(self.height - token_bounding_box.height) + abs(self.width - token_bounding_box.width)
         return coordinates_discrepancy + size_discrepancy
 
-    def area(self):
+    def area(self) -> int:
         return self.width * self.height
 
     @staticmethod
-    def from_rectangle(rectangle: Rectangle, token_type: int):
+    def from_rectangle(rectangle: Rectangle, token_type: int) -> "Label":
         return Label(
             top=rectangle.top, left=rectangle.left, width=rectangle.width, height=rectangle.height, label_type=token_type
         )
 
     @staticmethod
-    def from_text_elements(text_elements: list[ElementBase]):
+    def from_text_elements(text_elements: List[ElementBase]) -> "Label":
         top = min([int(x.attrib["top"]) for x in text_elements])
         left = min([int(x.attrib["left"]) for x in text_elements])
         bottom = max([int(x.attrib["top"]) + int(x.attrib["height"]) for x in text_elements])

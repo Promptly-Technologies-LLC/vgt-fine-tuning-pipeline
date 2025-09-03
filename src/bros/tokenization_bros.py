@@ -16,35 +16,37 @@
 
 
 import collections
+from collections import OrderedDict
+from typing import Dict, List
 
 from transformers.models.bert.tokenization_bert import BertTokenizer
 from transformers.utils import logging
 
 logger = logging.get_logger(__name__)
 
-VOCAB_FILES_NAMES = {"vocab_file": "vocab.txt"}
+VOCAB_FILES_NAMES: Dict[str, str] = {"vocab_file": "vocab.txt"}
 
-PRETRAINED_VOCAB_FILES_MAP = {
+PRETRAINED_VOCAB_FILES_MAP: Dict[str, Dict[str, str]] = {
     "vocab_file": {
         "naver-clova-ocr/bros-base-uncased": "https://huggingface.co/naver-clova-ocr/bros-base-uncased/resolve/main/vocab.txt",
         "naver-clova-ocr/bros-large-uncased": "https://huggingface.co/naver-clova-ocr/bros-large-uncased/resolve/main/vocab.txt",
     }
 }
 
-PRETRAINED_POSITIONAL_EMBEDDINGS_SIZES = {
+PRETRAINED_POSITIONAL_EMBEDDINGS_SIZES: Dict[str, int] = {
     "naver-clova-ocr/bros-base-uncased": 512,
     "naver-clova-ocr/bros-large-uncased": 512,
 }
 
-PRETRAINED_INIT_CONFIGURATION = {
+PRETRAINED_INIT_CONFIGURATION: Dict[str, Dict[str, bool]] = {
     "naver-clova-ocr/bros-base-uncased": {"do_lower_case": True},
     "naver-clova-ocr/bros-large-uncased": {"do_lower_case": True},
 }
 
 
-def load_vocab(vocab_file):
+def load_vocab(vocab_file: str) -> OrderedDict[str, int]:
     """Loads a vocabulary file into a dictionary."""
-    vocab = collections.OrderedDict()
+    vocab: OrderedDict[str, int] = collections.OrderedDict()
     with open(vocab_file, "r", encoding="utf-8") as reader:
         tokens = reader.readlines()
     for index, token in enumerate(tokens):
@@ -53,7 +55,7 @@ def load_vocab(vocab_file):
     return vocab
 
 
-def whitespace_tokenize(text):
+def whitespace_tokenize(text: str) -> List[str]:
     """Runs basic whitespace cleaning and splitting on a piece of text."""
     text = text.strip()
     if not text:

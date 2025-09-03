@@ -1,12 +1,12 @@
 import torch
 from os.path import join
-from detectron2.config import get_cfg
+from detectron2.config import get_cfg, CfgNode
 from detectron2.engine import default_setup, default_argument_parser
 from ..configuration import service_logger, SRC_PATH, MODELS_PATH
 from ..ditod import add_vit_config
 
 
-def is_gpu_available():
+def is_gpu_available() -> bool:
     total_free_memory_in_system: float = 0.0
     if torch.cuda.is_available():
         for i in range(torch.cuda.device_count()):
@@ -26,7 +26,7 @@ def is_gpu_available():
     return total_free_memory_in_system > 3000
 
 
-def get_model_configuration():
+def get_model_configuration() -> CfgNode:
     parser = default_argument_parser()
     args, unknown = parser.parse_known_args()
     args.config_file = join(SRC_PATH, "model_configuration", "doclaynet_VGT_cascade_PTM.yaml")

@@ -1,6 +1,6 @@
 import torch
 from torch import nn
-from typing import Dict
+from typing import Dict, List, Sequence
 
 
 class FeatureMerge(nn.Module):
@@ -8,13 +8,13 @@ class FeatureMerge(nn.Module):
 
 	def __init__(
 		self,
-		feature_names,
-		visual_dim,
-		semantic_dim,
-		merge_type="Sum",
-		dropout_ratio=0.1,
-		with_extra_fc=True,
-		shortcut=False,
+		feature_names: Sequence[str],
+		visual_dim: Sequence[int],
+		semantic_dim: Sequence[int],
+		merge_type: str = "Sum",
+		dropout_ratio: float = 0.1,
+		with_extra_fc: bool = True,
+		shortcut: bool = False,
 	):
 		"""Multimodal feature merge used in VSR.
 		Args:
@@ -28,10 +28,10 @@ class FeatureMerge(nn.Module):
 		super().__init__()
 
 		# merge param
-		self.feature_names = feature_names
+		self.feature_names = list(feature_names)
 		self.merge_type = merge_type
-		self.visual_dim = visual_dim
-		self.textual_dim = semantic_dim
+		self.visual_dim = list(visual_dim)
+		self.textual_dim = list(semantic_dim)
 		self.with_extra_fc = with_extra_fc
 		self.shortcut = shortcut
 		self.relu = nn.ReLU(inplace=True)
@@ -80,7 +80,7 @@ class FeatureMerge(nn.Module):
 		# visual context
 		# self.visual_ap = nn.AdaptiveAvgPool2d((1, 1))
 
-	def forward(self, visual_feat: Dict[str, torch.Tensor], textual_feat: Dict[str, torch.Tensor]):
+	def forward(self, visual_feat: Dict[str, torch.Tensor], textual_feat: Dict[str, torch.Tensor]) -> Dict[str, torch.Tensor]:
 		"""Forward computation
 		Args:
 			visual_feat: dict of visual feature maps, each [B, C, H, W]

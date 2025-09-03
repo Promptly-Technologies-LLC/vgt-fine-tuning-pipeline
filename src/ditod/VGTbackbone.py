@@ -15,6 +15,7 @@
 import torch
 import torch.nn.functional as F
 import logging
+from typing import Dict, List
 
 from detectron2.layers import (
     ShapeSpec,
@@ -35,7 +36,7 @@ class PTM_VIT_Backbone(Backbone):
     Implement VIT backbone.
     """
 
-    def __init__(self, name, out_features, drop_path, img_size, pos_type, merge_type, model_kwargs):
+    def __init__(self, name: str, out_features: List[str], drop_path: float, img_size: List[int], pos_type: str, merge_type: str, model_kwargs: Dict) -> None:
         super().__init__()
         self._out_features = out_features
         if "base" in name:
@@ -102,7 +103,7 @@ class PTM_VIT_Backbone(Backbone):
             merge_type=merge_type,
         )
 
-    def forward(self, x, grid):
+    def forward(self, x: torch.Tensor, grid: torch.Tensor) -> Dict[str, torch.Tensor]:
         """
         Args:
             x: Tensor of shape (N,C,H,W). H, W must be a multiple of ``self.size_divisibility``.
@@ -116,7 +117,7 @@ class PTM_VIT_Backbone(Backbone):
         return self.FeatureMerge.forward(vis_feat_out, grid_feat_out)
         # return self.backbone.forward_features(x)
 
-    def output_shape(self):
+    def output_shape(self) -> Dict[str, ShapeSpec]:
         return {
             name: ShapeSpec(channels=self._out_feature_channels[name], stride=self._out_feature_strides[name])
             for name in self._out_features
@@ -124,7 +125,7 @@ class PTM_VIT_Backbone(Backbone):
 
 
 class GridFPN(FPN):
-    def forward(self, x, grid):
+    def forward(self, x: torch.Tensor, grid: torch.Tensor) -> Dict[str, torch.Tensor]:
         """
         Args:
             input (dict[str->Tensor]): mapping feature map name (e.g., "res5") to
@@ -165,7 +166,7 @@ class GridFPN(FPN):
         return {f: res for f, res in zip(self._out_features, results)}
 
 
-def build_PTM_VIT_Backbone(cfg):
+def build_PTM_VIT_Backbone(cfg) -> PTM_VIT_Backbone:
     """
     Create a VIT instance from config.
 
@@ -189,7 +190,7 @@ def build_PTM_VIT_Backbone(cfg):
 
 
 @BACKBONE_REGISTRY.register()
-def build_VGT_fpn_backbone(cfg, input_shape: ShapeSpec):
+def build_VGT_fpn_backbone(cfg, input_shape: ShapeSpec) -> Backbone:
     """
     Create a VIT w/ FPN backbone.
 

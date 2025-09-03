@@ -1,6 +1,7 @@
 from ..pdf_features.PdfPage import PdfPage
 from ..pdf_token_type_labels.TokenType import TokenType
 from pydantic import BaseModel
+from typing import Dict, Union
 
 
 class SegmentBox(BaseModel):
@@ -14,7 +15,7 @@ class SegmentBox(BaseModel):
     text: str = ""
     type: TokenType = TokenType.TEXT
 
-    def to_dict(self):
+    def to_dict(self) -> Dict[str, Union[int, float, str]]:
         return {
             "left": self.left,
             "top": self.top,

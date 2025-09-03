@@ -1,5 +1,6 @@
 from detectron2.checkpoint import DetectionCheckpointer
 from logging import Logger
+from typing import Optional
 
 from typing import Any
 import os
@@ -10,12 +11,17 @@ from fvcore.common.checkpoint import (
     _strip_prefix_if_present,
     TORCH_VERSION,
 )
+# Optional quantization classes from fvcore; handle absence gracefully
+from typing import Any, Optional
 try:
-    from fvcore.common.checkpoint import quantization, ObserverBase, FakeQuantizeBase
+    import fvcore.common.checkpoint as fv_checkpoint  # type: ignore
+    quantization: Optional[Any] = getattr(fv_checkpoint, "quantization", None)
+    ObserverBase: Optional[type] = getattr(fv_checkpoint, "ObserverBase", None)
+    FakeQuantizeBase: Optional[type] = getattr(fv_checkpoint, "FakeQuantizeBase", None)
 except Exception:
-    quantization = None  # type: ignore[assignment]
-    from typing import Tuple as ObserverBase  # type: ignore[assignment]
-    from typing import Tuple as FakeQuantizeBase  # type: ignore[assignment]
+    quantization = None
+    ObserverBase = None
+    FakeQuantizeBase = None
 from torch import distributed as dist
 from scipy import interpolate
 import numpy as np
@@ -37,21 +43,26 @@ def DiT_append_prefix(k):
     return prefix + k if not k.startswith(prefix) else k
 
 
-def modify_ckpt_state(model, state_dict, logger: Logger = None):
+def modify_ckpt_state(model, state_dict, logger: Optional[Logger] = None):
     # reshape absolute position embedding for Swin
     if state_dict.get(append_prefix("absolute_pos_embed")) is not None:
         absolute_pos_embed = state_dict[append_prefix("absolute_pos_embed")]
         N1, L, C1 = absolute_pos_embed.size()
         N2, C2, H, W = model.backbone.bottom_up.backbone.absolute_pos_embed.size()
         if N1 != N2 or C1 != C2 or L != H * W:
-            logger.warning("Error in loading absolute_pos_embed, pass")
+            if logger is not None:
+                logger.warning("Error in loading absolute_pos_embed, pass")
         else:
             state_dict[append_prefix("absolute_pos_embed")] = absolute_pos_embed.view(N2, H, W, C2).permute(0, 3, 1, 2)
 
     def get_dist_info():
-        if dist.is_available() and dist.is_initialized():
-            rank = dist.get_rank()
-            world_size = dist.get_world_size()
+        is_available = getattr(dist, "is_available", lambda: False)
+        is_initialized = getattr(dist, "is_initialized", lambda: False)
+        if is_available() and is_initialized():
+            get_rank = getattr(dist, "get_rank", lambda: 0)
+            get_world_size = getattr(dist, "get_world_size", lambda: 1)
+            rank = int(get_rank())
+            world_size = int(get_world_size())
         else:
             rank = 0
             world_size = 1
@@ -161,7 +172,8 @@ def modify_ckpt_state(model, state_dict, logger: Logger = None):
         L1, nH1 = table_pretrained.size()
         L2, nH2 = table_current.size()
         if nH1 != nH2:
-            logger.warning(f"Error in loading {table_key}, pass")
+            if logger is not None:
+                logger.warning(f"Error in loading {table_key}, pass")
         else:
             if L1 != L2:
                 S1 = int(L1**0.5)
@@ -177,7 +189,8 @@ def modify_ckpt_state(model, state_dict, logger: Logger = None):
         and not model.backbone.bottom_up.backbone.use_shared_rel_pos_bias
         and append_prefix("blocks.0.attn.relative_position_bias_table") not in state_dict
     ):
-        logger.info("[BEIT] Expand the shared relative position embedding to each transformer block. ")
+        if logger is not None:
+            logger.info("[BEIT] Expand the shared relative position embedding to each transformer block. ")
         num_layers = model.backbone.bottom_up.backbone.get_num_layers()
         rel_pos_bias = state_dict[append_prefix("rel_pos_bias.relative_position_bias_table")]
         for i in range(num_layers):
@@ -245,8 +258,8 @@ class MyDetectionCheckpointer(DetectionCheckpointer):
                     has_observer_base_classes = (
                         TORCH_VERSION >= (1, 8)
                         and quantization is not None
-                        and hasattr(quantization, "ObserverBase")
-                        and hasattr(quantization, "FakeQuantizeBase")
+                        and ObserverBase is not None
+                        and FakeQuantizeBase is not None
                     )
                     if has_observer_base_classes:
                         # Handle the special case of quantization per channel observers,
@@ -259,10 +272,7 @@ class MyDetectionCheckpointer(DetectionCheckpointer):
                                 cur_module = getattr(cur_module, key_part)
                             return cur_module
 
-                        cls_to_skip = (
-                            ObserverBase,
-                            FakeQuantizeBase,
-                        )
+                        cls_to_skip = (ObserverBase, FakeQuantizeBase)  # type: ignore[arg-type]
                         target_module = _get_module_for_key(self.model, k)
                         if isinstance(target_module, cls_to_skip):
                             # Do not remove modules with expected shape mismatches

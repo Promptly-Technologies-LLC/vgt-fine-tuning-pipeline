@@ -15,8 +15,7 @@ import os
 import sys
 import weakref
 from collections import OrderedDict
-from time import time
-from typing import Optional
+from typing import Optional, Any, Dict, List, cast, Set, Type
 import torch
 from fvcore.nn.precise_bn import get_bn_modules
 from omegaconf import OmegaConf
@@ -38,7 +37,7 @@ from detectron2.evaluation import (
     verify_results,
 )
 from detectron2.modeling import build_model
-from detectron2.solver import build_lr_scheduler, build_optimizer
+from detectron2.solver import build_lr_scheduler
 from detectron2.utils import comm
 from detectron2.utils.collect_env import collect_env_info
 from detectron2.utils.env import seed_all_rng
@@ -48,10 +47,7 @@ from detectron2.utils.logger import setup_logger
 
 from detectron2.engine import hooks
 from detectron2.engine.train_loop import AMPTrainer, SimpleTrainer, TrainerBase
-
-from ..configuration import service_logger
 from .VGTcheckpointer import MyDetectionCheckpointer
-from typing import Any, Dict, List, Set
 import itertools
 from detectron2.solver.build import maybe_add_gradient_clipping
 from .dataset_mapper import DetrDatasetMapper
@@ -59,16 +55,7 @@ from detectron2.evaluation import COCOEvaluator
 
 import pickle
 from detectron2.data import detection_utils as utils
-from detectron2.structures import (
-    BitMasks,
-    Boxes,
-    BoxMode,
-    Instances,
-    Keypoints,
-    PolygonMasks,
-    RotatedBoxes,
-    polygons_to_bitmask,
-)
+from detectron2.structures import BoxMode
 
 __all__ = [
     "create_ddp_model",
@@ -80,7 +67,7 @@ __all__ = [
 ]
 
 
-def torch_memory(device, tag=""):
+def torch_memory(device: torch.device, tag: str = "") -> None:
     # Checks and prints GPU memory
     print(tag, f"{torch.cuda.memory_allocated(device)/1024/1024:.2f} MB USED")
     print(tag, f"{torch.cuda.memory_reserved(device)/1024/1024:.2f} MB RESERVED")
@@ -89,7 +76,7 @@ def torch_memory(device, tag=""):
     print("")
 
 
-def create_ddp_model(model, *, fp16_compression=False, **kwargs):
+def create_ddp_model(model: torch.nn.Module, *, fp16_compression: bool = False, **kwargs: Any) -> torch.nn.Module:
     """
     Create a DistributedDataParallel model if there are >1 processes.
 
@@ -111,7 +98,7 @@ def create_ddp_model(model, *, fp16_compression=False, **kwargs):
     return ddp
 
 
-def default_argument_parser(epilog=None):
+def default_argument_parser(epilog: Optional[str] = None) -> argparse.ArgumentParser:
     """
     Create a parser with some common arguments used by detectron2 users.
 
@@ -173,7 +160,7 @@ For python-based LazyConfig, use "path.key=value".
     return parser
 
 
-def _try_get_key(cfg, *keys, default=None):
+def _try_get_key(cfg: Any, *keys: str, default: Any = None) -> Any:
     """
     Try select keys from cfg until the first key that exists. Otherwise return default.
     """
@@ -187,22 +174,25 @@ def _try_get_key(cfg, *keys, default=None):
     return default
 
 
-def _highlight(code, filename):
+def _highlight(code: str | bytes, filename: str) -> str:
     try:
         import pygments
     except ImportError:
-        return code
+        # Ensure return type is str as annotated
+        return code.decode("utf-8", errors="ignore") if isinstance(code, bytes) else code
 
     from pygments.lexers.python import PythonLexer
     from pygments.lexers.data import YamlLexer
     from pygments.formatters.terminal256 import Terminal256Formatter
 
     lexer = PythonLexer() if filename.endswith(".py") else YamlLexer()
+    if isinstance(code, bytes):
+        code = code.decode("utf-8", errors="ignore")
     code = pygments.highlight(code, lexer, Terminal256Formatter(style="monokai"))
     return code
 
 
-def default_setup(cfg, args):
+def default_setup(cfg: Any, args: argparse.Namespace) -> None:
     """
     Perform some basic common setups at the beginning of a job, including:
 
@@ -256,7 +246,7 @@ def default_setup(cfg, args):
         torch.backends.cudnn.benchmark = _try_get_key(cfg, "CUDNN_BENCHMARK", "train.cudnn_benchmark", default=False)
 
 
-def default_writers(output_dir: str, max_iter: Optional[int] = None):
+def default_writers(output_dir: str, max_iter: Optional[int] = None) -> List[Any]:
     """
     Build a list of :class:`EventWriter` to be used.
     It now consists of a :class:`CommonMetricPrinter`,
@@ -306,7 +296,7 @@ class DefaultPredictor:
         outputs = pred(inputs)
     """
 
-    def __init__(self, cfg):
+    def __init__(self, cfg: CfgNode):
         self.cfg = cfg.clone()  # cfg can be modified by model
         self.model = build_model(self.cfg)
         self.model.eval()
@@ -448,7 +438,7 @@ class VGTTrainer(TrainerBase):
 
         self.register_hooks(self.build_hooks())
 
-    def resume_or_load(self, resume=True):
+    def resume_or_load(self, resume: bool = True) -> None:
         """
         If `resume==True` and `cfg.OUTPUT_DIR` contains the last checkpoint (defined by
         a `last_checkpoint` file), resume from the file. Resuming means loading all
@@ -468,7 +458,7 @@ class VGTTrainer(TrainerBase):
             # at the next iteration
             self.start_iter = self.iter + 1
 
-    def build_hooks(self):
+    def build_hooks(self) -> List[Any]:
         """
         Build a list of default hooks, including timing, evaluation,
         checkpointing, lr scheduling, precise BN, writing events.
@@ -518,7 +508,7 @@ class VGTTrainer(TrainerBase):
             ret.append(hooks.PeriodicWriter(self.build_writers(), period=20))
         return ret
 
-    def build_writers(self):
+    def build_writers(self) -> List[Any]:
         """
         Build a list of writers to be used using :func:`default_writers()`.
         If you'd like a different list of writers, you can overwrite it in
@@ -529,7 +519,7 @@ class VGTTrainer(TrainerBase):
         """
         return default_writers(self.cfg.OUTPUT_DIR, self.max_iter)
 
-    def train(self):
+    def train(self) -> Optional[OrderedDict]:
         """
         Run training.
 
@@ -542,7 +532,7 @@ class VGTTrainer(TrainerBase):
             verify_results(self.cfg, self._last_eval_results)
             return self._last_eval_results
 
-    def run_step(self):
+    def run_step(self) -> None:
         try:
             self._trainer.iter = self.iter
             self._trainer.run_step()
@@ -557,7 +547,7 @@ class VGTTrainer(TrainerBase):
                 raise exception
 
     @classmethod
-    def build_model(cls, cfg):
+    def build_model(cls, cfg: CfgNode) -> torch.nn.Module:
         """
         Returns:
             torch.nn.Module:
@@ -583,7 +573,7 @@ class VGTTrainer(TrainerBase):
         return model
 
     @classmethod
-    def build_optimizer(cls, cfg, model):
+    def build_optimizer(cls, cfg: CfgNode, model: torch.nn.Module) -> torch.optim.Optimizer:
         params: List[Dict[str, Any]] = []
         memo: Set[torch.nn.Parameter] = set()
         for key, value in model.named_parameters(recurse=True):
@@ -617,20 +607,28 @@ class VGTTrainer(TrainerBase):
             return FullModelGradientClippingOptimizer if enable else optim
 
         optimizer_type = cfg.SOLVER.OPTIMIZER
+        # Choose base optimizer class
         if optimizer_type == "SGD":
-            optimizer = maybe_add_full_model_gradient_clipping(torch.optim.SGD)(
-                params, cfg.SOLVER.BASE_LR, momentum=cfg.SOLVER.MOMENTUM
-            )
+            base_opt_cls: Type[torch.optim.Optimizer] = torch.optim.SGD
+            instantiate_kwargs = {"momentum": cfg.SOLVER.MOMENTUM}
         elif optimizer_type == "ADAMW":
-            optimizer = maybe_add_full_model_gradient_clipping(torch.optim.AdamW)(params, cfg.SOLVER.BASE_LR)
+            base_opt_cls = torch.optim.AdamW
+            instantiate_kwargs = {}
         else:
             raise NotImplementedError(f"no optimizer type {optimizer_type}")
-        if not cfg.SOLVER.CLIP_GRADIENTS.CLIP_TYPE == "full_model":
-            optimizer = maybe_add_gradient_clipping(cfg, optimizer)
-        return optimizer
+
+        # Apply appropriate gradient clipping wrapper at class-level for type-safety
+        if cfg.SOLVER.CLIP_GRADIENTS.CLIP_TYPE == "full_model":
+            opt_cls: Type[torch.optim.Optimizer] = maybe_add_full_model_gradient_clipping(base_opt_cls)
+        else:
+            opt_cls = maybe_add_gradient_clipping(cfg, base_opt_cls)
+
+        # Instantiate the final optimizer
+        optimizer = opt_cls(params, cfg.SOLVER.BASE_LR, **instantiate_kwargs)
+        return cast(torch.optim.Optimizer, optimizer)
 
     @classmethod
-    def build_lr_scheduler(cls, cfg, optimizer):
+    def build_lr_scheduler(cls, cfg: CfgNode, optimizer: torch.optim.Optimizer):
         """
         It now calls :func:`detectron2.solver.build_lr_scheduler`.
         Overwrite it if you'd like a different scheduler.
@@ -638,7 +636,7 @@ class VGTTrainer(TrainerBase):
         return build_lr_scheduler(cfg, optimizer)
 
     @classmethod
-    def build_train_loader(cls, cfg):
+    def build_train_loader(cls, cfg: CfgNode):
         if cfg.AUG.DETR:
             mapper = DetrDatasetMapper(cfg, is_train=True)
         else:
@@ -646,7 +644,7 @@ class VGTTrainer(TrainerBase):
         return build_detection_train_loader(cfg, mapper=mapper)
 
     @classmethod
-    def build_test_loader(cls, cfg, dataset_name):
+    def build_test_loader(cls, cfg: CfgNode, dataset_name: str):
         """
         Returns:
             iterable
@@ -660,7 +658,7 @@ class VGTTrainer(TrainerBase):
         # return build_detection_test_loader(cfg, dataset_name)
 
     @classmethod
-    def build_evaluator(cls, cfg, dataset_name, output_folder=None):
+    def build_evaluator(cls, cfg: CfgNode, dataset_name: str, output_folder: Optional[str] = None):
         if output_folder is None:
             output_folder = os.path.join(cfg.OUTPUT_DIR, "inference")
             return COCOEvaluator(dataset_name, output_dir=output_folder)
@@ -671,7 +669,7 @@ class VGTTrainer(TrainerBase):
         #     return ICDAREvaluator(dataset_name, output_dir=output_folder)
 
     @classmethod
-    def test(cls, cfg, model, evaluators=None):
+    def test(cls, cfg: CfgNode, model: torch.nn.Module, evaluators: Optional[List[DatasetEvaluator]] = None):
         """
         Evaluate the given model. The given model is expected to already contain
         weights to evaluate.
@@ -723,7 +721,7 @@ class VGTTrainer(TrainerBase):
         return results
 
     @staticmethod
-    def auto_scale_workers(cfg, num_workers: int):
+    def auto_scale_workers(cfg: CfgNode, num_workers: int) -> CfgNode:
         """
         When the config is defined for certain number of workers (according to
         ``cfg.SOLVER.REFERENCE_WORLD_SIZE``) that's different from the number of

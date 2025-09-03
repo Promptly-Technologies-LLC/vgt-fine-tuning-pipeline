@@ -8,6 +8,7 @@ from os.path import join
 from pathlib import Path
 from PIL import Image
 from pdf2image import convert_from_path
+from typing import List, Optional
 from ..pdf_features.PdfFeatures import PdfFeatures
 
 from ..configuration import IMAGES_ROOT_PATH, XMLS_PATH
@@ -37,18 +38,21 @@ class PdfImages:
         shutil.rmtree(IMAGES_ROOT_PATH)
 
     @staticmethod
-    def from_pdf_path(pdf_path: str | Path, pdf_name: str = "", xml_file_name: str | None = None):
-        xml_path = None if not xml_file_name else Path(XMLS_PATH, xml_file_name)
+    def from_pdf_path(pdf_path: str | Path, pdf_name: str = "", xml_file_name: Optional[str] = None) -> "PdfImages":
+        xml_path: Optional[Path] = None if not xml_file_name else Path(XMLS_PATH, xml_file_name)
 
         if xml_path and not xml_path.parent.exists():
             os.makedirs(xml_path.parent, exist_ok=True)
 
-        pdf_features: PdfFeatures = PdfFeatures.from_pdf_path(str(pdf_path), xml_path)
+        pdf_features_optional = PdfFeatures.from_pdf_path(str(pdf_path), xml_path)
+        if pdf_features_optional is None:
+            raise ValueError(f"Failed to parse PDF features for {pdf_path}")
+        pdf_features: PdfFeatures = pdf_features_optional
 
         if pdf_name:
             pdf_features.file_name = pdf_name
         else:
             pdf_name = Path(pdf_path).parent.name if Path(pdf_path).name == "document.pdf" else Path(pdf_path).stem
             pdf_features.file_name = pdf_name
-        pdf_images = convert_from_path(pdf_path, dpi=72)
+        pdf_images: List[Image.Image] = convert_from_path(pdf_path, dpi=72)
         return PdfImages(pdf_features, pdf_images)

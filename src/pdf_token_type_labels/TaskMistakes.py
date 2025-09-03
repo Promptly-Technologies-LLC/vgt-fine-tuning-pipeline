@@ -10,14 +10,17 @@ from ..pdf_token_type_labels.TaskMistakesType import TaskMistakesType
 from .config import LABELS_FILE_NAME, MISTAKES_RELATIVE_PATH, STATUS_FILE_NAME
 
 
+from typing import List
+
+
 class TaskMistakes:
-    def __init__(self, pdf_labeled_data_root_path: str, test_id: str, pdf_name: str):
+    def __init__(self, pdf_labeled_data_root_path: str, test_id: str, pdf_name: str) -> None:
         self.pdf_labeled_data_root_path = pdf_labeled_data_root_path
         self.test_id = test_id
         self.pdf_name = pdf_name
         self.page_labels: list[PageLabels] = list()
 
-    def add(self, page_number: int, rectangle: Rectangle, truth: int, prediction: int | float, metadata: str = ""):
+    def add(self, page_number: int, rectangle: Rectangle, truth: int, prediction: int | float, metadata: str = "") -> None:
         token_type_label = Label.from_rectangle(rectangle, self.get_token_type(prediction, truth))
         token_type_label.metadata = metadata
         token_type_page = [x for x in self.page_labels if x.number == page_number]
@@ -28,7 +31,7 @@ class TaskMistakes:
             token_type_page[0].add_label(token_type_label)
 
     @staticmethod
-    def get_token_type(prediction, truth):
+    def get_token_type(prediction: int | float, truth: int) -> int:
         prediction_integer = round(prediction)
 
         if truth == prediction_integer:
@@ -39,7 +42,7 @@ class TaskMistakes:
 
         return TaskMistakesType.WRONG.get_index()
 
-    def save(self):
+    def save(self) -> None:
         token_type_label_path: str = join(self.pdf_labeled_data_root_path, MISTAKES_RELATIVE_PATH)
         token_type_labels_path = Path(join(token_type_label_path, self.test_id, self.pdf_name, LABELS_FILE_NAME))
 
@@ -52,7 +55,7 @@ class TaskMistakes:
             status_path = Path(join(token_type_label_path, self.test_id, self.pdf_name, STATUS_FILE_NAME))
             status_path.write_text("finished")
 
-    def all_correct(self):
+    def all_correct(self) -> bool:
         for token_type_page in self.page_labels:
             for token_type_label in token_type_page.labels:
                 if token_type_label.label_type == TaskMistakesType.CORRECT.get_index():

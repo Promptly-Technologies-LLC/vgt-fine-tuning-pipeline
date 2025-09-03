@@ -2,6 +2,7 @@ import pickle
 import shutil
 
 import numpy as np
+from typing import Dict, List, Tuple, Any
 from os import makedirs
 from os.path import join, exists
 from ..pdf_features.PdfToken import PdfToken
@@ -14,15 +15,15 @@ from ..configuration import WORD_GRIDS_PATH
 tokenizer = BrosTokenizer.from_pretrained("naver-clova-ocr/bros-base-uncased")
 
 
-def rectangle_to_bbox(rectangle: Rectangle):
-    return [rectangle.left, rectangle.top, rectangle.width, rectangle.height]
+def rectangle_to_bbox(rectangle: Rectangle) -> List[int]:
+    return [int(rectangle.left), int(rectangle.top), int(rectangle.width), int(rectangle.height)]
 
 
-def get_words_positions(text: str, rectangle: Rectangle):
+def get_words_positions(text: str, rectangle: Rectangle) -> Tuple[List[str], List[Rectangle]]:
     text = text.strip()
     text_len = len(text)
 
-    width_per_letter = rectangle.width / text_len
+    width_per_letter = rectangle.width / max(text_len, 1)
 
     words_bboxes = [Rectangle.from_coordinates(rectangle.left, rectangle.top, rectangle.left + 5, rectangle.bottom)]
     words_bboxes[-1].width = 0
@@ -31,19 +32,19 @@ def get_words_positions(text: str, rectangle: Rectangle):
     for letter in text:
         if letter == " ":
             left = words_bboxes[-1].right + width_per_letter
-            words_bboxes.append(Rectangle.from_coordinates(left, words_bboxes[-1].top, left + 5, words_bboxes[-1].bottom))
+            words_bboxes.append(Rectangle.from_coordinates(int(left), words_bboxes[-1].top, int(left + 5), words_bboxes[-1].bottom))
             words_bboxes[-1].width = 0
             words_bboxes[-1].right = words_bboxes[-1].left
         else:
-            words_bboxes[-1].right = words_bboxes[-1].right + width_per_letter
-            words_bboxes[-1].width = words_bboxes[-1].width + width_per_letter
+            words_bboxes[-1].right = int(words_bboxes[-1].right + width_per_letter)
+            words_bboxes[-1].width = int(words_bboxes[-1].width + width_per_letter)
 
     words = text.split()
     return words, words_bboxes
 
 
-def get_subwords_positions(word: str, rectangle: Rectangle):
-    width_per_letter = rectangle.width / len(word)
+def get_subwords_positions(word: str, rectangle: Rectangle) -> Tuple[List[int], List[Rectangle]]:
+    width_per_letter = rectangle.width / max(len(word), 1)
     word_tokens = [x.replace("#", "") for x in tokenizer.tokenize(word)]
 
     if not word_tokens:
@@ -51,17 +52,17 @@ def get_subwords_positions(word: str, rectangle: Rectangle):
 
     ids = [x[-2] for x in tokenizer(word_tokens)["input_ids"]]
 
-    right = rectangle.left + len(word_tokens[0]) * width_per_letter
-    bboxes = [Rectangle.from_coordinates(rectangle.left, rectangle.top, right, rectangle.bottom)]
+    right = int(rectangle.left + len(word_tokens[0]) * width_per_letter)
+    bboxes = [Rectangle.from_coordinates(rectangle.left, rectangle.top, int(right), rectangle.bottom)]
 
     for subword in word_tokens[1:]:
-        right = bboxes[-1].right + len(subword) * width_per_letter
-        bboxes.append(Rectangle.from_coordinates(bboxes[-1].right, rectangle.top, right, rectangle.bottom))
+        right = int(bboxes[-1].right + len(subword) * width_per_letter)
+        bboxes.append(Rectangle.from_coordinates(bboxes[-1].right, rectangle.top, int(right), rectangle.bottom))
 
     return ids, bboxes
 
 
-def get_grid_words_dict(tokens: list[PdfToken]):
+def get_grid_words_dict(tokens: List[PdfToken]) -> Dict[str, Any]:
     texts, bbox_texts_list, inputs_ids, bbox_subword_list = [], [], [], []
     for token in tokens:
         words, words_bboxes = get_words_positions(token.content, token.bounding_box)
@@ -80,7 +81,7 @@ def get_grid_words_dict(tokens: list[PdfToken]):
     }
 
 
-def create_word_grid(pdf_features_list: list[PdfFeatures]):
+def create_word_grid(pdf_features_list: List[PdfFeatures]) -> None:
     makedirs(WORD_GRIDS_PATH, exist_ok=True)
 
     for pdf_features in pdf_features_list:
@@ -93,5 +94,5 @@ def create_word_grid(pdf_features_list: list[PdfFeatures]):
                 pickle.dump(grid_words_dict, file)
 
 
-def remove_word_grids():
+def remove_word_grids() -> None:
     shutil.rmtree(WORD_GRIDS_PATH, ignore_errors=True)
