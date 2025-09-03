@@ -1,0 +1,5 @@
+XML_NAME = "pdf_etree.xml"
+LABELS_FILE_NAME = "labels.json"
+TOKEN_TYPE_RELATIVE_PATH = "labels"
+MISTAKES_RELATIVE_PATH = "mistakes"
+STATUS_FILE_NAME = "status.txt"
